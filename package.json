@@ -1,15 +1,19 @@
 {
-  "name": "bloomiq-frontend",
-  "version": "1.0.0",
+  "name": "bloomiq",
+  "version": "2.0.0",
   "private": true,
-  "type": "module",
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
   "scripts": {
-    "dev": "node server.js",
-    "start": "node server.js",
-    "build": "node --check server.js",
-    "lint": "node --check server.js && node --check BloomIQ_Website_Only/js/router.js && node --check BloomIQ_Website_Only/js/pages.js && node --check BloomIQ_Website_Only/js/components.js && node --check BloomIQ_Website_Only/js/utils.js"
-  },
-  "dependencies": {
-    "express": "^4.21.2"
+    "dev:web": "npm --workspace=apps/web run dev",
+    "dev:api": "npm --workspace=apps/api run dev",
+    "dev:ai": "cd apps/ai && uvicorn app.main:app --reload --port 8000",
+    "build": "npm --workspace=apps/api run build && npm --workspace=apps/web run build",
+    "typecheck": "npm --workspace=apps/api run typecheck && npm --workspace=apps/web run typecheck",
+    "prisma:generate": "npm --workspace=apps/api run prisma:generate",
+    "prisma:migrate": "npm --workspace=apps/api run prisma:migrate",
+    "prisma:seed": "npm --workspace=apps/api run prisma:seed"
   }
 }

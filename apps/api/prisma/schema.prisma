@@ -1,0 +1,402 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+enum Role {
+  FACULTY
+  CC
+  MC
+  PC
+  ADMIN
+}
+
+enum CourseAssignmentRole {
+  INSTRUCTOR
+  CC
+  MC
+  PC
+}
+
+enum BloomLevel {
+  REMEMBER
+  UNDERSTAND
+  APPLY
+  ANALYZE
+  EVALUATE
+  CREATE
+}
+
+enum QuestionType {
+  DIRECT
+  PROBLEM_BASED
+  SCENARIO_BASED
+}
+
+enum WorkflowStage {
+  DRAFT
+  PENDING_MC
+  PENDING_PC
+  APPROVED
+  REJECTED
+}
+
+enum ReviewStage {
+  CC_SUBMIT
+  MC_REVIEW
+  PC_REVIEW
+}
+
+enum ReviewDecision {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum PatternStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum MaterialStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum PaperStatus {
+  DRAFT
+  VALIDATED
+  APPROVED
+  PUBLISHED
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(20)
+  name      String   @unique @db.VarChar(160)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users   User[]
+  courses Course[]
+
+  @@map("departments")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(120)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash")
+  role         Role     @default(FACULTY)
+  departmentId String?  @map("department_id") @db.Uuid
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  department        Department?              @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  courseAssignments CourseAssignment[]
+  uploadedMaterials Material[]
+  generationJobs    QuestionGenerationJob[]
+  createdQuestions  Question[]               @relation("QuestionCreator")
+  questionReviews   QuestionReview[]
+  createdPatterns   ExamPattern[]            @relation("PatternCreator")
+  approvedPatterns  ExamPattern[]            @relation("PatternApprover")
+  createdPapers     QuestionPaper[]          @relation("PaperCreator")
+  approvedPapers    QuestionPaper[]          @relation("PaperApprover")
+  chatSessions      ChatSession[]
+
+  @@index([departmentId])
+  @@index([role])
+  @@map("users")
+}
+
+model Course {
+  id           String   @id @default(uuid()) @db.Uuid
+  code         String   @unique @db.VarChar(20)
+  name         String   @db.VarChar(160)
+  departmentId String   @map("department_id") @db.Uuid
+  semester     String?  @db.VarChar(40)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  department     Department              @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  assignments    CourseAssignment[]
+  units          Unit[]
+  materials      Material[]
+  generationJobs QuestionGenerationJob[]
+  questions      Question[]
+  patterns       ExamPattern[]
+  papers         QuestionPaper[]
+  chatSessions   ChatSession[]
+
+  @@index([departmentId])
+  @@map("courses")
+}
+
+model CourseAssignment {
+  id             String               @id @default(uuid()) @db.Uuid
+  courseId       String               @map("course_id") @db.Uuid
+  userId         String               @map("user_id") @db.Uuid
+  assignmentRole CourseAssignmentRole @map("assignment_role")
+  createdAt      DateTime             @default(now()) @map("created_at")
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, userId, assignmentRole])
+  @@index([userId])
+  @@map("course_assignments")
+}
+
+model Unit {
+  id          String   @id @default(uuid()) @db.Uuid
+  courseId    String   @map("course_id") @db.Uuid
+  unitNumber  Int      @map("unit_number")
+  title       String   @db.VarChar(160)
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  course         Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  materials      Material[]
+  chunks         MaterialChunk[]
+  generationJobs QuestionGenerationJob[]
+  questions      Question[]
+
+  @@unique([courseId, unitNumber])
+  @@map("units")
+}
+
+model Material {
+  id           String         @id @default(uuid()) @db.Uuid
+  courseId     String         @map("course_id") @db.Uuid
+  unitId       String?        @map("unit_id") @db.Uuid
+  uploadedById String         @map("uploaded_by_id") @db.Uuid
+  title        String         @db.VarChar(200)
+  fileName     String         @map("file_name") @db.VarChar(255)
+  mimeType     String         @default("application/pdf") @map("mime_type") @db.VarChar(100)
+  storagePath  String         @map("storage_path")
+  fileSize     Int            @map("file_size")
+  status       MaterialStatus @default(PROCESSING)
+  chunkCount   Int            @default(0) @map("chunk_count")
+  errorMessage String?        @map("error_message")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  course     Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  unit       Unit?           @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  uploadedBy User            @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  chunks     MaterialChunk[]
+
+  @@index([courseId, unitId])
+  @@index([status])
+  @@map("materials")
+}
+
+model MaterialChunk {
+  id         String                      @id @default(uuid()) @db.Uuid
+  materialId String                      @map("material_id") @db.Uuid
+  courseId   String                      @map("course_id") @db.Uuid
+  unitId     String?                     @map("unit_id") @db.Uuid
+  pageNumber Int                         @map("page_number")
+  chunkIndex Int                         @map("chunk_index")
+  content    String
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                    @default(now()) @map("created_at")
+
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  unit     Unit?    @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@index([courseId, unitId])
+  @@index([materialId])
+  @@map("material_chunks")
+}
+
+model QuestionGenerationJob {
+  id             String       @id @default(uuid()) @db.Uuid
+  courseId       String       @map("course_id") @db.Uuid
+  unitId         String?      @map("unit_id") @db.Uuid
+  requestedById  String       @map("requested_by_id") @db.Uuid
+  marks          Int
+  questionType   QuestionType @map("question_type")
+  bloomLevel     BloomLevel   @map("bloom_level")
+  requestedCount Int          @map("requested_count")
+  generatedCount Int          @default(0) @map("generated_count")
+  instructions   String?
+  status         JobStatus    @default(PENDING)
+  errorMessage   String?      @map("error_message")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  completedAt    DateTime?    @map("completed_at")
+
+  course      Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  unit        Unit?      @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  requestedBy User       @relation(fields: [requestedById], references: [id], onDelete: Cascade)
+  questions   Question[]
+
+  @@index([courseId, status])
+  @@index([requestedById])
+  @@map("question_generation_jobs")
+}
+
+model Question {
+  id              String        @id @default(uuid()) @db.Uuid
+  courseId        String        @map("course_id") @db.Uuid
+  unitId          String?       @map("unit_id") @db.Uuid
+  generationJobId String?       @map("generation_job_id") @db.Uuid
+  createdById     String        @map("created_by_id") @db.Uuid
+  text            String
+  answerKey       String?       @map("answer_key")
+  marks           Int
+  questionType    QuestionType  @map("question_type")
+  bloomLevel      BloomLevel    @map("bloom_level")
+  workflowStage   WorkflowStage @default(PENDING_MC) @map("workflow_stage")
+  sourceCitations Json?         @map("source_citations")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  course        Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  unit          Unit?                  @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  generationJob QuestionGenerationJob? @relation(fields: [generationJobId], references: [id], onDelete: SetNull)
+  createdBy     User                   @relation("QuestionCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  reviews       QuestionReview[]
+  paperItems    QuestionPaperItem[]
+
+  @@index([courseId, workflowStage])
+  @@index([bloomLevel, marks])
+  @@map("questions")
+}
+
+model QuestionReview {
+  id         String         @id @default(uuid()) @db.Uuid
+  questionId String         @map("question_id") @db.Uuid
+  reviewerId String         @map("reviewer_id") @db.Uuid
+  stage      ReviewStage
+  decision   ReviewDecision
+  feedback   String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  reviewer User     @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, createdAt])
+  @@index([reviewerId])
+  @@map("question_reviews")
+}
+
+model ExamPattern {
+  id           String        @id @default(uuid()) @db.Uuid
+  courseId     String        @map("course_id") @db.Uuid
+  createdById  String        @map("created_by_id") @db.Uuid
+  approvedById String?       @map("approved_by_id") @db.Uuid
+  name         String        @db.VarChar(160)
+  totalMarks   Int           @map("total_marks")
+  duration     String        @db.VarChar(60)
+  sections     Json
+  instructions String?
+  status       PatternStatus @default(PENDING_REVIEW)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  course     Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy  User            @relation("PatternCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  approvedBy User?           @relation("PatternApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  papers     QuestionPaper[]
+
+  @@index([courseId, status])
+  @@map("exam_patterns")
+}
+
+model QuestionPaper {
+  id           String      @id @default(uuid()) @db.Uuid
+  courseId     String      @map("course_id") @db.Uuid
+  patternId    String      @map("pattern_id") @db.Uuid
+  createdById  String      @map("created_by_id") @db.Uuid
+  approvedById String?     @map("approved_by_id") @db.Uuid
+  title        String      @db.VarChar(200)
+  examName     String      @map("exam_name") @db.VarChar(160)
+  semester     String      @db.VarChar(60)
+  academicYear String      @map("academic_year") @db.VarChar(30)
+  headerText   String?     @map("header_text")
+  instructions String?
+  totalMarks   Int         @map("total_marks")
+  status       PaperStatus @default(DRAFT)
+  validation   Json?
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  course     Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  pattern    ExamPattern         @relation(fields: [patternId], references: [id], onDelete: Restrict)
+  createdBy  User                @relation("PaperCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  approvedBy User?               @relation("PaperApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  items      QuestionPaperItem[]
+
+  @@index([courseId, status])
+  @@map("question_papers")
+}
+
+model QuestionPaperItem {
+  id           String @id @default(uuid()) @db.Uuid
+  paperId      String @map("paper_id") @db.Uuid
+  questionId   String @map("question_id") @db.Uuid
+  sectionLabel String @map("section_label") @db.VarChar(60)
+  orderIndex   Int    @map("order_index")
+  marks        Int
+
+  paper    QuestionPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  question Question      @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([paperId, orderIndex])
+  @@unique([paperId, questionId])
+  @@map("question_paper_items")
+}
+
+model ChatSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  title     String   @db.VarChar(160)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  role      ChatRole
+  content   String
+  citations Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("chat_messages")
+}

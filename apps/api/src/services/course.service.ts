@@ -1,0 +1,122 @@
+import { CourseAssignmentRole } from '@prisma/client';
+import { prisma } from '../config/prisma.js';
+import { HttpError } from '../middleware/errorHandler.js';
+
+export async function listCourses() {
+  const courses = await prisma.course.findMany({
+    orderBy: { code: 'asc' },
+    include: {
+      department: { select: { id: true, code: true, name: true } },
+      assignments: {
+        include: { user: { select: { id: true, name: true, email: true, role: true } } }
+      },
+      units: { orderBy: { unitNumber: 'asc' } },
+      _count: { select: { materials: true, questions: true, papers: true } }
+    }
+  });
+
+  return courses.map((c) => ({
+    ...c,
+    department: c.department.name,
+    departmentObj: c.department
+  }));
+}
+
+export async function createCourse(
+  userId: string,
+  input: {
+    code: string;
+    name: string;
+    departmentId?: string;
+    department?: string;
+    semester?: string;
+    units?: Array<{ unitNumber: number; title: string; description?: string }>;
+  }
+) {
+  const code = input.code.trim().toUpperCase();
+  const exists = await prisma.course.findUnique({ where: { code } });
+  if (exists) throw new HttpError(409, `Course ${code} already exists`);
+
+  return prisma.$transaction(async (tx) => {
+    let departmentId = input.departmentId;
+
+    if (!departmentId) {
+      const deptName = input.department?.trim() || 'General Studies';
+      const deptCode = deptName
+        .replace(/[^A-Za-z0-9]/g, '')
+        .slice(0, 6)
+        .toUpperCase() || 'GEN';
+      const dept = await tx.department.upsert({
+        where: { name: deptName },
+        update: {},
+        create: { code: deptCode, name: deptName }
+      });
+      departmentId = dept.id;
+    }
+
+    const course = await tx.course.create({
+      data: {
+        code,
+        name: input.name.trim(),
+        departmentId,
+        semester: input.semester?.trim() || null,
+        assignments: {
+          create: { userId, assignmentRole: CourseAssignmentRole.CC }
+        },
+        units: input.units?.length ? { create: input.units } : undefined
+      },
+      include: {
+        department: { select: { id: true, code: true, name: true } },
+        assignments: {
+          include: { user: { select: { id: true, name: true, email: true, role: true } } }
+        },
+        units: { orderBy: { unitNumber: 'asc' } },
+        _count: { select: { materials: true, questions: true, papers: true } }
+      }
+    });
+
+    return {
+      ...course,
+      department: course.department.name,
+      departmentObj: course.department
+    };
+  });
+}
+
+export async function addCourseUnit(
+  courseId: string,
+  input: { unitNumber: number; title: string; description?: string }
+) {
+  const course = await prisma.course.findUnique({ where: { id: courseId } });
+  if (!course) throw new HttpError(404, 'Course not found');
+
+  return prisma.unit.create({
+    data: {
+      courseId,
+      unitNumber: input.unitNumber,
+      title: input.title.trim(),
+      description: input.description?.trim() || null
+    }
+  });
+}
+
+export async function assignFacultyToCourse(
+  courseId: string,
+  userId: string,
+  assignmentRole: CourseAssignmentRole
+) {
+  return prisma.courseAssignment.upsert({
+    where: {
+      courseId_userId_assignmentRole: { courseId, userId, assignmentRole }
+    },
+    update: {},
+    create: { courseId, userId, assignmentRole },
+    include: {
+      user: { select: { id: true, name: true, email: true, role: true } }
+    }
+  });
+}
+
+export async function deleteCourse(courseId: string) {
+  await prisma.course.delete({ where: { id: courseId } });
+}

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+apps/api/uploads/
+apps/api/dist/
+apps/web/dist/
+apps/ai/.venv/
+apps/ai/__pycache__/
+**/__pycache__/
+*.pyc
+.DS_Store
