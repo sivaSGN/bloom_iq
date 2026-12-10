@@ -21,8 +21,11 @@ usersRouter.patch(
 );
 
 export const departmentsRouter = Router();
-departmentsRouter.use(requireAuth);
+
+// Public: the sign-up page needs this list before the user has a token
 departmentsRouter.get('/', userController.getDepartments);
+
+departmentsRouter.use(requireAuth);
 departmentsRouter.post(
   '/',
   requireRole(Role.ADMIN),

@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { apiFetch } from '../api/client';
+
+interface Department {
+  id: string;
+  name: string;
+}
 
 export function SignUpPage() {
   const { user, register } = useAuth();
@@ -10,9 +16,16 @@ export function SignUpPage() {
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [department, setDepartment] = useState('');
+  const [departmentId, setDepartmentId] = useState('');
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    apiFetch<{ departments: Department[] }>('/departments')
+      .then((res) => setDepartments(res.departments))
+      .catch(() => showToast('Could not load departments'));
+  }, []);
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
@@ -26,7 +39,7 @@ export function SignUpPage() {
         name: name.trim(),
         email: email.trim(),
         password,
-        department: department.trim() || undefined
+        departmentId: departmentId || undefined
       });
       showToast('Faculty account created');
       navigate('/dashboard');
@@ -83,12 +96,18 @@ export function SignUpPage() {
 
             <label className="field">
               Department
-              <input
-                type="text"
-                placeholder="Computer Science"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-              />
+              <select
+                required
+                value={departmentId}
+                onChange={(e) => setDepartmentId(e.target.value)}
+              >
+                <option value="">Select a department</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label className="field">

@@ -2,11 +2,18 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { apiFetch, clearToken, getToken, setToken } from '../api/client';
 import type { User } from '../types';
 
+interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  departmentId?: string;
+}
+
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (payload: { name: string; email: string; password: string; department?: string }) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
 }
 
@@ -40,12 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(res.user);
   }
 
-  async function register(payload: {
-    name: string;
-    email: string;
-    password: string;
-    department?: string;
-  }) {
+  async function register(payload: RegisterPayload) {
     const res = await apiFetch<{ token: string; user: User }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload)
