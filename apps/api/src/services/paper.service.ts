@@ -1,6 +1,8 @@
 import { PaperStatus, WorkflowStage } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
+import type { AuthUser } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { assertCourseAccess, isAdmin, ownCourseFilter } from './access.js';
 
 interface PatternSection {
   label: string;
@@ -52,9 +54,13 @@ function computeValidation(
   };
 }
 
-export async function listPapers(courseId?: string) {
+export async function listPapers(user: AuthUser, courseId?: string) {
+  const courseFilter = await ownCourseFilter(user, courseId);
   return prisma.questionPaper.findMany({
-    where: courseId ? { courseId } : undefined,
+    where: {
+      ...courseFilter,
+      ...(!isAdmin(user) ? { createdById: user.id } : {})
+    },
     orderBy: { createdAt: 'desc' },
     include: {
       course: { select: { id: true, code: true, name: true } },
@@ -65,7 +71,7 @@ export async function listPapers(courseId?: string) {
   });
 }
 
-export async function getPaperById(paperId: string) {
+export async function getPaperById(user: AuthUser, paperId: string) {
   const paper = await prisma.questionPaper.findUnique({
     where: { id: paperId },
     include: {
@@ -94,6 +100,10 @@ export async function getPaperById(paperId: string) {
   });
 
   if (!paper) throw new HttpError(404, 'Question paper not found');
+  await assertCourseAccess(user, paper.courseId);
+  if (!isAdmin(user) && paper.createdById !== user.id) {
+    throw new HttpError(403, 'You do not have access to this question paper');
+  }
   return {
     ...paper,
     course: {
@@ -106,7 +116,7 @@ export async function getPaperById(paperId: string) {
 }
 
 export async function generatePaper(
-  userId: string,
+  user: AuthUser,
   input: {
     courseId: string;
     patternId: string;
@@ -119,6 +129,7 @@ export async function generatePaper(
     selectedQuestionIds?: string[];
   }
 ) {
+  await assertCourseAccess(user, input.courseId);
   const pattern = await prisma.examPattern.findUnique({ where: { id: input.patternId } });
   if (!pattern) throw new HttpError(404, 'Exam pattern not found');
   if (pattern.courseId !== input.courseId) {
@@ -130,6 +141,7 @@ export async function generatePaper(
     where: {
       courseId: input.courseId,
       workflowStage: WorkflowStage.APPROVED,
+      ...(!isAdmin(user) ? { createdById: user.id } : {}),
       ...(input.selectedQuestionIds?.length ? { id: { in: input.selectedQuestionIds } } : {})
     },
     include: { unit: { select: { unitNumber: true, title: true } } }
@@ -175,7 +187,7 @@ export async function generatePaper(
       data: {
         courseId: input.courseId,
         patternId: pattern.id,
-        createdById: userId,
+        createdById: user.id,
         title: input.title.trim(),
         examName: input.examName.trim(),
         semester: input.semester.trim(),
@@ -203,18 +215,28 @@ export async function generatePaper(
   });
 }
 
-export async function updatePaperStatus(paperId: string, approverId: string, status: PaperStatus) {
+export async function updatePaperStatus(user: AuthUser, paperId: string, status: PaperStatus) {
+  const existing = await prisma.questionPaper.findUnique({ where: { id: paperId } });
+  if (!existing) throw new HttpError(404, 'Question paper not found');
+  await assertCourseAccess(user, existing.courseId);
+
   return prisma.questionPaper.update({
     where: { id: paperId },
     data: {
       status,
       ...(status === PaperStatus.APPROVED || status === PaperStatus.PUBLISHED
-        ? { approvedById: approverId }
+        ? { approvedById: user.id }
         : {})
     }
   });
 }
 
-export async function deletePaper(paperId: string) {
+export async function deletePaper(user: AuthUser, paperId: string) {
+  const existing = await prisma.questionPaper.findUnique({ where: { id: paperId } });
+  if (!existing) throw new HttpError(404, 'Question paper not found');
+  await assertCourseAccess(user, existing.courseId);
+  if (!isAdmin(user) && existing.createdById !== user.id) {
+    throw new HttpError(403, 'You do not have permission to delete this question paper');
+  }
   await prisma.questionPaper.delete({ where: { id: paperId } });
 }

@@ -13,7 +13,7 @@ export async function getQuestions(req: Request, res: Response, next: NextFuncti
       typeof req.query.bloomLevel === 'string' ? (req.query.bloomLevel as BloomLevel) : undefined;
     const marks = req.query.marks ? Number(req.query.marks) : undefined;
 
-    const questions = await questionService.listQuestions({
+    const questions = await questionService.listQuestions(req.user!, {
       courseId,
       workflowStage,
       bloomLevel,
@@ -27,7 +27,7 @@ export async function getQuestions(req: Request, res: Response, next: NextFuncti
 
 export async function generateQuestions(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await questionService.generateQuestionsJob(req.user!.id, req.body);
+    const result = await questionService.generateQuestionsJob(req.user!, req.body);
     res.status(201).json(result);
   } catch (err) {
     next(err);
@@ -36,7 +36,7 @@ export async function generateQuestions(req: Request, res: Response, next: NextF
 
 export async function createQuestion(req: Request, res: Response, next: NextFunction) {
   try {
-    const question = await questionService.createManualQuestion(req.user!.id, req.body);
+    const question = await questionService.createManualQuestion(req.user!, req.body);
     res.status(201).json({ question });
   } catch (err) {
     next(err);
@@ -45,7 +45,7 @@ export async function createQuestion(req: Request, res: Response, next: NextFunc
 
 export async function updateQuestion(req: Request, res: Response, next: NextFunction) {
   try {
-    const question = await questionService.updateQuestion(String(req.params.id), req.body);
+    const question = await questionService.updateQuestion(req.user!, String(req.params.id), req.body);
     res.json({ question });
   } catch (err) {
     next(err);
@@ -54,7 +54,7 @@ export async function updateQuestion(req: Request, res: Response, next: NextFunc
 
 export async function removeQuestion(req: Request, res: Response, next: NextFunction) {
   try {
-    await questionService.deleteQuestion(String(req.params.id));
+    await questionService.deleteQuestion(req.user!, String(req.params.id));
     res.status(204).send();
   } catch (err) {
     next(err);

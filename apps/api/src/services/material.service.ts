@@ -2,12 +2,18 @@ import fs from 'fs/promises';
 import path from 'path';
 import { MaterialStatus } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
+import type { AuthUser } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { assertCourseAccess, isAdmin, ownCourseFilter } from './access.js';
 import { ingestMaterialPdf } from './aiClient.js';
 
-export async function listMaterials(courseId?: string) {
+export async function listMaterials(user: AuthUser, courseId?: string) {
+  const courseFilter = await ownCourseFilter(user, courseId);
   return prisma.material.findMany({
-    where: courseId ? { courseId } : undefined,
+    where: {
+      ...courseFilter,
+      ...(isAdmin(user) ? {} : { uploadedById: user.id })
+    },
     orderBy: { createdAt: 'desc' },
     include: {
       course: { select: { id: true, code: true, name: true } },
@@ -17,13 +23,17 @@ export async function listMaterials(courseId?: string) {
   });
 }
 
-export async function uploadAndIndexMaterial(input: {
-  courseId: string;
-  unitId?: string;
-  uploadedById: string;
-  title?: string;
-  file: Express.Multer.File;
-}) {
+export async function uploadAndIndexMaterial(
+  user: AuthUser,
+  input: {
+    courseId: string;
+    unitId?: string;
+    title?: string;
+    file: Express.Multer.File;
+  }
+) {
+  await assertCourseAccess(user, input.courseId);
+
   const course = await prisma.course.findUnique({ where: { id: input.courseId } });
   if (!course) throw new HttpError(404, 'Course not found');
 
@@ -31,7 +41,7 @@ export async function uploadAndIndexMaterial(input: {
     data: {
       courseId: input.courseId,
       unitId: input.unitId || null,
-      uploadedById: input.uploadedById,
+      uploadedById: user.id,
       title: input.title?.trim() || path.parse(input.file.originalname).name,
       fileName: input.file.originalname,
       mimeType: input.file.mimetype || 'application/pdf',
@@ -79,9 +89,14 @@ export async function uploadAndIndexMaterial(input: {
   }
 }
 
-export async function deleteMaterial(materialId: string) {
+export async function deleteMaterial(user: AuthUser, materialId: string) {
   const existing = await prisma.material.findUnique({ where: { id: materialId } });
   if (!existing) throw new HttpError(404, 'Material not found');
+
+  await assertCourseAccess(user, existing.courseId);
+  if (!isAdmin(user) && existing.uploadedById !== user.id) {
+    throw new HttpError(403, 'You can only delete your own materials');
+  }
 
   await prisma.material.delete({ where: { id: existing.id } });
   await fs.unlink(existing.storagePath).catch(() => undefined);

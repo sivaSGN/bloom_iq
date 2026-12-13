@@ -13,7 +13,7 @@ export async function getSessions(req: Request, res: Response, next: NextFunctio
 export async function createSession(req: Request, res: Response, next: NextFunction) {
   try {
     const session = await kaiService.createChatSession(
-      req.user!.id,
+      req.user!,
       req.body.courseId,
       req.body.title
     );

@@ -6,7 +6,7 @@ export async function getReviewQueue(req: Request, res: Response, next: NextFunc
   try {
     const stage =
       typeof req.query.stage === 'string' ? (req.query.stage as WorkflowStage) : undefined;
-    const questions = await reviewService.listReviewQueue(req.user!.role, stage);
+    const questions = await reviewService.listReviewQueue(req.user!, stage);
     res.json({ questions });
   } catch (err) {
     next(err);
@@ -15,7 +15,10 @@ export async function getReviewQueue(req: Request, res: Response, next: NextFunc
 
 export async function getReviewHistory(req: Request, res: Response, next: NextFunction) {
   try {
-    const history = await reviewService.getQuestionReviewHistory(String(req.params.questionId));
+    const history = await reviewService.getQuestionReviewHistory(
+      req.user!,
+      String(req.params.questionId)
+    );
     res.json({ history });
   } catch (err) {
     next(err);
@@ -26,8 +29,7 @@ export async function reviewQuestion(req: Request, res: Response, next: NextFunc
   try {
     const result = await reviewService.applyReviewDecision({
       questionId: String(req.params.questionId),
-      reviewerId: req.user!.id,
-      reviewerRole: req.user!.role,
+      user: req.user!,
       decision: req.body.decision,
       feedback: req.body.feedback
     });

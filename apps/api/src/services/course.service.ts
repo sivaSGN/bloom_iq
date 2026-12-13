@@ -1,9 +1,12 @@
 import { CourseAssignmentRole } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
+import type { AuthUser } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { assertCourseAccess, ownCoursesWhere } from './access.js';
 
-export async function listCourses() {
+export async function listCourses(user: AuthUser) {
   const courses = await prisma.course.findMany({
+    where: ownCoursesWhere(user),
     orderBy: { code: 'asc' },
     include: {
       department: { select: { id: true, code: true, name: true } },
@@ -84,9 +87,11 @@ export async function createCourse(
 }
 
 export async function addCourseUnit(
+  user: AuthUser,
   courseId: string,
   input: { unitNumber: number; title: string; description?: string }
 ) {
+  await assertCourseAccess(user, courseId);
   const course = await prisma.course.findUnique({ where: { id: courseId } });
   if (!course) throw new HttpError(404, 'Course not found');
 
@@ -117,6 +122,7 @@ export async function assignFacultyToCourse(
   });
 }
 
-export async function deleteCourse(courseId: string) {
+export async function deleteCourse(user: AuthUser, courseId: string) {
+  await assertCourseAccess(user, courseId);
   await prisma.course.delete({ where: { id: courseId } });
 }

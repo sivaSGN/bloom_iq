@@ -1,6 +1,8 @@
 import { ChatRole } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
+import type { AuthUser } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { assertCourseAccess } from './access.js';
 import { chatWithKaiAi } from './aiClient.js';
 
 export async function listChatSessions(userId: string) {
@@ -11,13 +13,15 @@ export async function listChatSessions(userId: string) {
   });
 }
 
-export async function createChatSession(userId: string, courseId: string, title?: string) {
+export async function createChatSession(user: AuthUser, courseId: string, title?: string) {
+  await assertCourseAccess(user, courseId);
+
   const course = await prisma.course.findUnique({ where: { id: courseId } });
   if (!course) throw new HttpError(404, 'Course not found');
 
   return prisma.chatSession.create({
     data: {
-      userId,
+      userId: user.id,
       courseId: course.id,
       title: title?.trim() || `${course.code} — Syllabus & Material Chat`
     },
