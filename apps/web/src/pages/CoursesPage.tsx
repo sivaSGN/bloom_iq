@@ -1,8 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Search, Trash2 } from 'lucide-react';
+import { BookPlus, Plus, Search, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { useToast } from '../context/ToastContext';
 import type { Course } from '../types';
+
+interface CatalogCourse {
+  id: string;
+  code: string;
+  name: string;
+  semester?: string | null;
+  department: string;
+  unitCount: number;
+  joined: boolean;
+}
 
 export function CoursesPage() {
   const { showToast } = useToast();
@@ -10,6 +20,8 @@ export function CoursesPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [catalog, setCatalog] = useState<CatalogCourse[]>([]);
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -28,6 +40,25 @@ export function CoursesPage() {
       showToast(err instanceof Error ? err.message : 'Failed to load courses');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadCatalog() {
+    try {
+      const res = await apiFetch<{ courses: CatalogCourse[] }>('/courses/catalog');
+      setCatalog(res.courses);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to load catalog');
+    }
+  }
+
+  async function handleJoinCourse(courseId: string) {
+    try {
+      await apiFetch(`/courses/${courseId}/join`, { method: 'POST' });
+      showToast('Joined course');
+      await Promise.all([loadCourses(), loadCatalog()]);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to join course');
     }
   }
 
@@ -94,10 +125,65 @@ export function CoursesPage() {
           <h1 className="page-title">Courses &amp; Units</h1>
           <p className="page-subtitle">Manage courses and syllabus units for material indexing.</p>
         </div>
-        <button className="btn btn-primary" type="button" onClick={() => setShowForm((s) => !s)}>
-          <Plus size={16} /> {showForm ? 'Close' : 'Add Course'}
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            className="btn btn-soft"
+            type="button"
+            onClick={() => {
+              const next = !showCatalog;
+              setShowCatalog(next);
+              if (next) loadCatalog();
+            }}
+          >
+            <BookPlus size={16} /> {showCatalog ? 'Hide Catalog' : 'Browse Course Catalog'}
+          </button>
+          <button className="btn btn-primary" type="button" onClick={() => setShowForm((s) => !s)}>
+            <Plus size={16} /> {showForm ? 'Close' : 'Add Course'}
+          </button>
+        </div>
       </div>
+
+      {showCatalog && (
+        <section className="content-panel" style={{ marginBottom: 20 }}>
+          <h3 style={{ marginTop: 0, marginBottom: 12 }}>Available Engineering Courses</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Course Name</th>
+                  <th>Department</th>
+                  <th>Units</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {catalog.map((c) => (
+                  <tr key={c.id}>
+                    <td style={{ fontWeight: 700 }}>{c.code}</td>
+                    <td>{c.name}</td>
+                    <td>{c.department}</td>
+                    <td>{c.unitCount} units</td>
+                    <td>
+                      {c.joined ? (
+                        <span className="badge badge-success">Assigned</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-soft btn-small"
+                          onClick={() => handleJoinCourse(c.id)}
+                        >
+                          Join Course
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {showForm && (
         <section className="content-panel" style={{ marginBottom: 20 }}>

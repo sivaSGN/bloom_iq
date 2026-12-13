@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import type { Course, ExamPattern, QuestionPaper } from '../types';
 
 export function GeneratePaperPage() {
@@ -90,36 +91,30 @@ export function GeneratePaperPage() {
           <div className="field-grid">
             <label className="field">
               Course
-              <select
-                className="input-select"
+              <CustomSelect
                 required
                 value={courseId}
-                onChange={(e) => setCourseId(e.target.value)}
-              >
-                <option value="">Select course</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} — {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setCourseId}
+                placeholder="Select course"
+                options={courses.map((c) => ({
+                  value: c.id,
+                  label: `${c.code} — ${c.name}`
+                }))}
+              />
             </label>
 
             <label className="field">
               Exam Pattern
-              <select
-                className="input-select"
+              <CustomSelect
                 required
                 value={patternId}
-                onChange={(e) => setPatternId(e.target.value)}
-              >
-                <option value="">Select pattern</option>
-                {coursePatterns.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.totalMarks}M · {p.status})
-                  </option>
-                ))}
-              </select>
+                onChange={setPatternId}
+                placeholder="Select pattern"
+                options={coursePatterns.map((p) => ({
+                  value: p.id,
+                  label: `${p.name} (${p.totalMarks}M · ${p.status})`
+                }))}
+              />
             </label>
 
             <label className="field">

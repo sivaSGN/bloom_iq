@@ -3,6 +3,7 @@ import { Check, Plus, X } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import type { Course, ExamPattern } from '../types';
 
 export function PatternsPage() {
@@ -100,19 +101,16 @@ export function PatternsPage() {
             <div className="field-grid">
               <label className="field">
                 Course
-                <select
-                  className="input-select"
+                <CustomSelect
                   required
                   value={courseId}
-                  onChange={(e) => setCourseId(e.target.value)}
-                >
-                  <option value="">Select course</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.code} — {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCourseId}
+                  placeholder="Select course"
+                  options={courses.map((c) => ({
+                    value: c.id,
+                    label: `${c.code} — ${c.name}`
+                  }))}
+                />
               </label>
 
               <label className="field">

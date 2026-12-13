@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../api/client';
+import { CustomSelect } from '../components/ui/CustomSelect';
 
 interface Department {
   id: string;
@@ -96,18 +97,13 @@ export function SignUpPage() {
 
             <label className="field">
               Department
-              <select
+              <CustomSelect
                 required
                 value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-              >
-                <option value="">Select a department</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setDepartmentId}
+                placeholder="Select a department"
+                options={departments.map((d) => ({ value: d.id, label: d.name }))}
+              />
             </label>
 
             <label className="field">

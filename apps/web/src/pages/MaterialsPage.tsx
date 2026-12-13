@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import type { Course, Material } from '../types';
 
 export function MaterialsPage() {
@@ -124,38 +125,35 @@ export function MaterialsPage() {
           <div className="field-grid">
             <label className="field">
               Course
-              <select
-                className="input-select"
+              <CustomSelect
                 required
                 value={courseId}
-                onChange={(e) => {
-                  setCourseId(e.target.value);
+                onChange={(val) => {
+                  setCourseId(val);
                   setUnitId('');
                 }}
-              >
-                <option value="">Select course</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} — {c.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Select course"
+                options={courses.map((c) => ({
+                  value: c.id,
+                  label: `${c.code} — ${c.name}`
+                }))}
+              />
             </label>
 
             <label className="field">
               Unit (optional)
-              <select
-                className="input-select"
+              <CustomSelect
                 value={unitId}
-                onChange={(e) => setUnitId(e.target.value)}
-              >
-                <option value="">All units / General syllabus</option>
-                {selectedCourse?.units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    Unit {u.unitNumber}: {u.title}
-                  </option>
-                ))}
-              </select>
+                onChange={setUnitId}
+                placeholder="All units / General syllabus"
+                options={[
+                  { value: '', label: 'All units / General syllabus' },
+                  ...(selectedCourse?.units.map((u) => ({
+                    value: u.id,
+                    label: `Unit ${u.unitNumber}: ${u.title}`
+                  })) || [])
+                ]}
+              />
             </label>
 
             <label className="field full">

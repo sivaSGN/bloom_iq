@@ -122,6 +122,51 @@ export async function assignFacultyToCourse(
   });
 }
 
+export async function listCourseCatalog(user: AuthUser) {
+  const courses = await prisma.course.findMany({
+    orderBy: { code: 'asc' },
+    include: {
+      department: { select: { id: true, code: true, name: true } },
+      assignments: {
+        where: { userId: user.id },
+        select: { id: true }
+      },
+      units: { orderBy: { unitNumber: 'asc' } }
+    }
+  });
+
+  return courses.map((c) => ({
+    id: c.id,
+    code: c.code,
+    name: c.name,
+    semester: c.semester,
+    department: c.department.name,
+    unitCount: c.units.length,
+    joined: c.assignments.length > 0
+  }));
+}
+
+export async function joinCourse(user: AuthUser, courseId: string) {
+  const course = await prisma.course.findUnique({ where: { id: courseId } });
+  if (!course) throw new HttpError(404, 'Course not found');
+
+  return prisma.courseAssignment.upsert({
+    where: {
+      courseId_userId_assignmentRole: {
+        courseId,
+        userId: user.id,
+        assignmentRole: CourseAssignmentRole.INSTRUCTOR
+      }
+    },
+    update: {},
+    create: {
+      courseId,
+      userId: user.id,
+      assignmentRole: CourseAssignmentRole.INSTRUCTOR
+    }
+  });
+}
+
 export async function deleteCourse(user: AuthUser, courseId: string) {
   await assertCourseAccess(user, courseId);
   await prisma.course.delete({ where: { id: courseId } });

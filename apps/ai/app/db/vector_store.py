@@ -27,7 +27,7 @@ def insert_material_chunks(
 ) -> int:
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("DELETE FROM material_chunks WHERE material_id = %s", (material_id,))
+            cur.execute("DELETE FROM material_chunks WHERE material_id = %s::uuid", (material_id,))
             rows = [
                 (
                     str(uuid.uuid4()),
@@ -45,7 +45,7 @@ def insert_material_chunks(
                 """
                 INSERT INTO material_chunks
                   (id, material_id, course_id, unit_id, page_number, chunk_index, content, embedding)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s::vector)
+                VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s::vector)
                 """,
                 rows,
             )
@@ -68,7 +68,7 @@ def search_similar_chunks(
                            1 - (mc.embedding <=> %s::vector) AS similarity
                     FROM material_chunks mc
                     JOIN materials m ON m.id = mc.material_id
-                    WHERE mc.course_id = %s AND mc.unit_id = %s AND mc.embedding IS NOT NULL
+                    WHERE mc.course_id = %s::uuid AND mc.unit_id = %s::uuid AND mc.embedding IS NOT NULL
                     ORDER BY mc.embedding <=> %s::vector
                     LIMIT %s
                     """,
@@ -81,7 +81,7 @@ def search_similar_chunks(
                            1 - (mc.embedding <=> %s::vector) AS similarity
                     FROM material_chunks mc
                     JOIN materials m ON m.id = mc.material_id
-                    WHERE mc.course_id = %s AND mc.embedding IS NOT NULL
+                    WHERE mc.course_id = %s::uuid AND mc.embedding IS NOT NULL
                     ORDER BY mc.embedding <=> %s::vector
                     LIMIT %s
                     """,

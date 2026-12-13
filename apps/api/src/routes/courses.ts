@@ -13,7 +13,9 @@ export const coursesRouter = Router();
 coursesRouter.use(requireAuth);
 
 coursesRouter.get('/', courseController.getCourses);
+coursesRouter.get('/catalog', courseController.getCourseCatalog);
 coursesRouter.post('/', validateBody(createCourseSchema), courseController.createCourse);
+coursesRouter.post('/:id/join', courseController.joinCourse);
 coursesRouter.post('/:id/units', validateBody(addUnitSchema), courseController.addUnit);
 coursesRouter.post(
   '/:id/assignments',
@@ -21,4 +23,8 @@ coursesRouter.post(
   validateBody(assignFacultySchema),
   courseController.assignFaculty
 );
-coursesRouter.delete('/:id', requireRole(Role.ADMIN, Role.PC, Role.CC), courseController.removeCourse);
+coursesRouter.delete(
+  '/:id',
+  requireRole(Role.ADMIN, Role.PC, Role.CC, Role.FACULTY),
+  courseController.removeCourse
+);

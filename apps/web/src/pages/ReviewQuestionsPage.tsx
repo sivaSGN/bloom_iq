@@ -15,6 +15,7 @@ export function ReviewQuestionsPage() {
     user?.role === 'PC' ? 'PENDING_PC' : 'PENDING_MC'
   );
   const [loading, setLoading] = useState(true);
+  const [feedbackById, setFeedbackById] = useState<Record<string, string>>({});
 
   async function loadQuestions() {
     setLoading(true);
@@ -41,8 +42,12 @@ export function ReviewQuestionsPage() {
     try {
       await apiFetch(`/reviews/${id}`, {
         method: 'POST',
-        body: JSON.stringify({ decision })
+        body: JSON.stringify({
+          decision,
+          feedback: feedbackById[id]?.trim() || undefined
+        })
       });
+      setFeedbackById((prev) => ({ ...prev, [id]: '' }));
       showToast(`Review decision recorded: ${decision}`);
       loadQuestions();
     } catch (err) {
@@ -123,7 +128,27 @@ export function ReviewQuestionsPage() {
                         <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 6 }}>
                           Latest: {q.reviews[0].stage} · {q.reviews[0].decision} by{' '}
                           {q.reviews[0].reviewer.name}
+                          {q.reviews[0].feedback ? ` — "${q.reviews[0].feedback}"` : ''}
                         </div>
+                      )}
+                      {canActOnStage(q.workflowStage) && (
+                        <input
+                          type="text"
+                          placeholder="Optional review feedback…"
+                          value={feedbackById[q.id] || ''}
+                          onChange={(e) =>
+                            setFeedbackById((prev) => ({ ...prev, [q.id]: e.target.value }))
+                          }
+                          style={{
+                            marginTop: 8,
+                            width: '100%',
+                            padding: '6px 10px',
+                            fontSize: 12.5,
+                            border: '1px solid var(--border)',
+                            borderRadius: 8,
+                            background: 'var(--surface-input)'
+                          }}
+                        />
                       )}
                     </td>
                     <td>

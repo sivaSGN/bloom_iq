@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, MessageSquare, Plus } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import type { ChatMessage, ChatSession, Course } from '../types';
 
 export function KaiChatPage() {
@@ -123,17 +124,15 @@ export function KaiChatPage() {
         <aside className="chat-side">
           <label className="field" style={{ marginBottom: 10 }}>
             Course Context
-            <select
-              className="input-select"
+            <CustomSelect
               value={selectedCourseId}
-              onChange={(e) => setSelectedCourseId(e.target.value)}
-            >
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} — {c.name}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedCourseId}
+              placeholder="Select course"
+              options={courses.map((c) => ({
+                value: c.id,
+                label: `${c.code} — ${c.name}`
+              }))}
+            />
           </label>
 
           <button className="btn btn-soft chat-new" type="button" onClick={handleNewChat}>

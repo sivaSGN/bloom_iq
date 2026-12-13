@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Search, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import type { BloomLevel, Course, Question } from '../types';
 
 export function QuestionBankPage() {
@@ -73,36 +74,32 @@ export function QuestionBankPage() {
             />
           </label>
 
-          <div style={{ display: 'flex', gap: 10 }}>
-            <select
-              className="input-select"
-              style={{ minWidth: 180 }}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <CustomSelect
               value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
-            >
-              <option value="">All Courses</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code}
-                </option>
-              ))}
-            </select>
+              onChange={setCourseId}
+              placeholder="All Courses"
+              ariaLabel="Filter by course"
+              style={{ minWidth: 180, width: 'auto' }}
+              options={[
+                { value: '', label: 'All Courses' },
+                ...courses.map((c) => ({ value: c.id, label: c.code }))
+              ]}
+            />
 
-            <select
-              className="input-select"
-              style={{ minWidth: 160 }}
+            <CustomSelect
               value={bloomLevel}
-              onChange={(e) => setBloomLevel(e.target.value as BloomLevel | '')}
-            >
-              <option value="">All Bloom Levels</option>
-              {(['REMEMBER', 'UNDERSTAND', 'APPLY', 'ANALYZE', 'EVALUATE', 'CREATE'] as BloomLevel[]).map(
-                (lvl) => (
-                  <option key={lvl} value={lvl}>
-                    {lvl}
-                  </option>
+              onChange={(val) => setBloomLevel(val as BloomLevel | '')}
+              placeholder="All Bloom Levels"
+              ariaLabel="Filter by Bloom level"
+              style={{ minWidth: 170, width: 'auto' }}
+              options={[
+                { value: '', label: 'All Bloom Levels' },
+                ...(['REMEMBER', 'UNDERSTAND', 'APPLY', 'ANALYZE', 'EVALUATE', 'CREATE'] as BloomLevel[]).map(
+                  (lvl) => ({ value: lvl, label: lvl })
                 )
-              )}
-            </select>
+              ]}
+            />
           </div>
         </div>
 

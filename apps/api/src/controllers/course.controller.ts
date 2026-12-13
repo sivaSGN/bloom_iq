@@ -41,6 +41,24 @@ export async function assignFaculty(req: Request, res: Response, next: NextFunct
   }
 }
 
+export async function getCourseCatalog(req: Request, res: Response, next: NextFunction) {
+  try {
+    const courses = await courseService.listCourseCatalog(req.user!);
+    res.json({ courses });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function joinCourse(req: Request, res: Response, next: NextFunction) {
+  try {
+    const assignment = await courseService.joinCourse(req.user!, String(req.params.id));
+    res.status(201).json({ assignment });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function removeCourse(req: Request, res: Response, next: NextFunction) {
   try {
     await courseService.deleteCourse(req.user!, String(req.params.id));

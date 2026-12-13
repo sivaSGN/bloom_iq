@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import type { BloomLevel, Course, Question, QuestionType } from '../types';
 
 const BLOOM_LEVELS: BloomLevel[] = [
@@ -83,79 +84,72 @@ export function GenerateQuestionsPage() {
           <div className="field-grid">
             <label className="field">
               Course
-              <select
-                className="input-select"
+              <CustomSelect
                 required
                 value={courseId}
-                onChange={(e) => {
-                  setCourseId(e.target.value);
+                onChange={(val) => {
+                  setCourseId(val);
                   setUnitId('');
                 }}
-              >
-                <option value="">Select course</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} — {c.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Select course"
+                options={courses.map((c) => ({
+                  value: c.id,
+                  label: `${c.code} — ${c.name}`
+                }))}
+              />
             </label>
 
             <label className="field">
               Unit
-              <select
-                className="input-select"
+              <CustomSelect
                 value={unitId}
-                onChange={(e) => setUnitId(e.target.value)}
-              >
-                <option value="">All course materials</option>
-                {selectedCourse?.units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    Unit {u.unitNumber}: {u.title}
-                  </option>
-                ))}
-              </select>
+                onChange={setUnitId}
+                placeholder="All course materials"
+                options={[
+                  { value: '', label: 'All course materials' },
+                  ...(selectedCourse?.units.map((u) => ({
+                    value: u.id,
+                    label: `Unit ${u.unitNumber}: ${u.title}`
+                  })) || [])
+                ]}
+              />
             </label>
 
             <label className="field">
               Marks
-              <select
-                className="input-select"
+              <CustomSelect
                 value={marks}
-                onChange={(e) => setMarks(e.target.value)}
-              >
-                <option value="2">2 marks</option>
-                <option value="8">8 marks</option>
-                <option value="16">16 marks</option>
-              </select>
+                onChange={setMarks}
+                options={[
+                  { value: '2', label: '2 marks (Short Answer)' },
+                  { value: '4', label: '4 marks (Brief Explanation)' },
+                  { value: '8', label: '8 marks (Analytical)' },
+                  { value: '10', label: '10 marks (Problem Solving)' },
+                  { value: '16', label: '16 marks (Essay / Case Study)' }
+                ]}
+              />
             </label>
 
             <label className="field">
               Question Type
-              <select
-                className="input-select"
+              <CustomSelect
                 value={questionType}
-                onChange={(e) => setQuestionType(e.target.value as QuestionType)}
-              >
-                <option value="DIRECT">Direct</option>
-                <option value="PROBLEM_BASED">Problem-based</option>
-                <option value="SCENARIO_BASED">Scenario-based</option>
-              </select>
+                onChange={(val) => setQuestionType(val as QuestionType)}
+                options={[
+                  { value: 'DIRECT', label: 'Direct' },
+                  { value: 'PROBLEM_BASED', label: 'Problem-based' },
+                  { value: 'SCENARIO_BASED', label: 'Scenario-based' }
+                ]}
+              />
             </label>
 
             <label className="field">
               Bloom&apos;s Taxonomy Level
-              <select
-                className="input-select"
+              <CustomSelect
                 value={bloomLevel}
-                onChange={(e) => setBloomLevel(e.target.value as BloomLevel)}
-              >
-                {BLOOM_LEVELS.map((lvl) => (
-                  <option key={lvl} value={lvl}>
-                    {lvl}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setBloomLevel(val as BloomLevel)}
+                options={BLOOM_LEVELS.map((lvl) => ({ value: lvl, label: lvl }))}
+              />
             </label>
 
             <label className="field">

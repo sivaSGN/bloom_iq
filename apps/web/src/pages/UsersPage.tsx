@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import type { Role, User } from '../types';
 
 export function UsersPage() {
@@ -85,18 +86,20 @@ export function UsersPage() {
                     <td>{u.email}</td>
                     <td>{u.department || '—'}</td>
                     <td>
-                      <select
-                        className="input-select"
-                        style={{ minHeight: 34, padding: '4px 10px' }}
+                      <CustomSelect
+                        compact
                         value={u.role}
-                        onChange={(e) => handleRoleChange(u.id, e.target.value as Role)}
-                      >
-                        <option value="FACULTY">FACULTY</option>
-                        <option value="CC">CC (Course Coordinator)</option>
-                        <option value="MC">MC (Module Coordinator)</option>
-                        <option value="PC">PC (Program Coordinator)</option>
-                        <option value="ADMIN">ADMIN</option>
-                      </select>
+                        ariaLabel={`Role for ${u.name}`}
+                        style={{ minWidth: 190 }}
+                        onChange={(val) => handleRoleChange(u.id, val as Role)}
+                        options={[
+                          { value: 'FACULTY', label: 'FACULTY' },
+                          { value: 'CC', label: 'CC (Course Coordinator)' },
+                          { value: 'MC', label: 'MC (Module Coordinator)' },
+                          { value: 'PC', label: 'PC (Program Coordinator)' },
+                          { value: 'ADMIN', label: 'ADMIN' }
+                        ]}
+                      />
                     </td>
                     <td>
                       <span className={`badge ${u.active ? 'badge-success' : 'badge-danger'}`}>

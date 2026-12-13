@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { Role } from '@prisma/client';
+import { CourseAssignmentRole, Role } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 import { signToken } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
@@ -45,15 +45,36 @@ export async function registerUser(input: {
   }
 
   const passwordHash = await bcrypt.hash(input.password, 10);
-  const user = await prisma.user.create({
-    data: {
-      name: input.name.trim(),
-      email,
-      passwordHash,
-      role: Role.FACULTY,
-      departmentId: input.departmentId ?? null
-    },
-    include: { department: { select: { id: true, code: true, name: true } } }
+  const user = await prisma.$transaction(async (tx) => {
+    const created = await tx.user.create({
+      data: {
+        name: input.name.trim(),
+        email,
+        passwordHash,
+        role: Role.FACULTY,
+        departmentId: input.departmentId ?? null
+      },
+      include: { department: { select: { id: true, code: true, name: true } } }
+    });
+
+    if (input.departmentId) {
+      const deptCourses = await tx.course.findMany({
+        where: { departmentId: input.departmentId },
+        select: { id: true }
+      });
+      if (deptCourses.length > 0) {
+        await tx.courseAssignment.createMany({
+          data: deptCourses.map((c) => ({
+            courseId: c.id,
+            userId: created.id,
+            assignmentRole: CourseAssignmentRole.INSTRUCTOR
+          })),
+          skipDuplicates: true
+        });
+      }
+    }
+
+    return created;
   });
 
   const authUser = { id: user.id, email: user.email, name: user.name, role: user.role };
